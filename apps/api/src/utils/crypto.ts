@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 
 const scryptAsync = promisify(crypto.scrypt);
 const accessSecretKey = new TextEncoder().encode(env.JWT_ACCESS_SECRET);
+const streamSecretKey = new TextEncoder().encode(env.STREAM_TICKET_SECRET);
 
 export async function hashSecret(plain: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -78,5 +79,36 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
   return {
     sub: payload.sub,
     role: payload.role,
+  };
+}
+
+export interface StreamTicketPayload {
+  profileId: string;
+  mediaFileId: string;
+}
+
+export async function signStreamTicket(
+  profileId: string,
+  mediaFileId: string,
+): Promise<{ token: string; expiresAt: string }> {
+  const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+  const token = await new SignJWT({ pid: profileId, fid: mediaFileId })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('4h')
+    .sign(streamSecretKey);
+  return { token, expiresAt };
+}
+
+export async function verifyStreamTicket(token: string): Promise<StreamTicketPayload> {
+  const { payload } = await jwtVerify(token, streamSecretKey, {
+    algorithms: ['HS256'],
+  });
+  if (typeof payload.pid !== 'string' || typeof payload.fid !== 'string') {
+    throw new Error('Invalid stream ticket claims');
+  }
+  return {
+    profileId: payload.pid,
+    mediaFileId: payload.fid,
   };
 }

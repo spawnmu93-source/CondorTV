@@ -4,6 +4,8 @@ import { Link, useParams } from 'react-router-dom';
 import type { MediaFileInfoDto } from '@condortv/shared';
 import {
   ArrowLeft,
+  Bookmark,
+  Check,
   Clock,
   Film,
   Play,
@@ -13,7 +15,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
-import { adminApi, catalogApi, resolveMediaImageUrl } from '../api/endpoints';
+import { adminApi, catalogApi, memoryApi, resolveMediaImageUrl } from '../api/endpoints';
 import { Navbar } from '../components/Navbar';
 import { useAuthStore } from '../stores/authStore';
 
@@ -29,6 +31,13 @@ function formatDuration(sec: number | null, fallbackMin: number | null): string 
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function formatTimestamp(sec: number): string {
+  const s = Math.floor(sec);
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
 function TechnicalBadges({ file }: { file: MediaFileInfoDto }) {
@@ -73,10 +82,10 @@ function TechnicalBadges({ file }: { file: MediaFileInfoDto }) {
 export function TitleDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const user = useAuthStore((s) => s.user);
+  const { user, activeProfile } = useAuthStore();
 
   const detailQuery = useQuery({
-    queryKey: ['catalog', 'title', id],
+    queryKey: ['catalog', 'title', id, activeProfile?.id],
     queryFn: () => catalogApi.detail(id!),
     enabled: Boolean(id),
   });
@@ -89,7 +98,7 @@ export function TitleDetailPage() {
   const rematchMutation = useMutation({
     mutationFn: (tmdbId: number) => adminApi.rematchTitle(id!, tmdbId),
     onSuccess: (res) => {
-      queryClient.setQueryData(['catalog', 'title', id], res);
+      queryClient.setQueryData(['catalog', 'title', id, activeProfile?.id], res);
       queryClient.invalidateQueries({ queryKey: ['catalog', 'home'] });
       setRematchOpen(false);
       setNewTmdbId('');
@@ -97,6 +106,15 @@ export function TitleDetailPage() {
     },
     onError: (err) => {
       setRematchError(err instanceof ApiError ? err.message : 'No se pudo actualizar con TMDB');
+    },
+  });
+
+  const watchlistMutation = useMutation({
+    mutationFn: (currentlyInList: boolean) =>
+      currentlyInList ? memoryApi.removeFromWatchlist(id!) : memoryApi.addToWatchlist(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['catalog', 'title', id, activeProfile?.id] });
+      queryClient.invalidateQueries({ queryKey: ['catalog', 'home'] });
     },
   });
 
@@ -140,12 +158,28 @@ export function TitleDetailPage() {
 
   const backdropSrc = resolveMediaImageUrl(title.backdropUrl);
   const posterSrc = resolveMediaImageUrl(title.posterUrl);
+  const resume = title.resumeTarget;
+  const inWatchlist = Boolean(title.inWatchlist);
+
+  let playLabel = 'Reproducir';
+  if (resume) {
+    if (title.type === 'SERIES' && resume.seasonNumber !== null && resume.episodeNumber !== null) {
+      const code = `S${String(resume.seasonNumber).padStart(2, '0')}E${String(resume.episodeNumber).padStart(2, '0')}`;
+      playLabel =
+        resume.positionSec >= 5
+          ? `Continuar ${code} (${formatTimestamp(resume.positionSec)})`
+          : resume.isNextEpisode
+            ? `Siguiente: ${code}`
+            : `Reproducir ${code}`;
+    } else if (resume.positionSec >= 5) {
+      playLabel = `Continuar (${formatTimestamp(resume.positionSec)})`;
+    }
+  }
 
   return (
     <div className="min-h-screen bg-brand-negro text-brand-blanco">
       <Navbar />
 
-      {/* Backdrop Hero */}
       <div className="relative">
         {backdropSrc && (
           <div className="absolute inset-0 h-[440px] overflow-hidden">
@@ -241,14 +275,45 @@ export function TitleDetailPage() {
               {title.mediaFile && <TechnicalBadges file={title.mediaFile} />}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
+                {resume ? (
+                  <Link
+                    to={`/watch/${resume.mediaFileId}`}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-arena to-brand-arena-dark text-brand-negro font-semibold text-sm inline-flex items-center gap-2 hover:brightness-110 transition shadow-lg"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    {playLabel}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="px-6 py-3 rounded-xl bg-brand-negro-card border border-brand-azul/60 text-brand-gris text-sm inline-flex items-center gap-2 cursor-not-allowed"
+                  >
+                    Sin archivo disponible
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  disabled
-                  title="El reproductor Direct Play y guardado de progreso se habilitan en la Fase 3"
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-arena to-brand-arena-dark text-brand-negro font-semibold text-sm inline-flex items-center gap-2 opacity-80 cursor-not-allowed"
+                  onClick={() => watchlistMutation.mutate(inWatchlist)}
+                  disabled={watchlistMutation.isPending}
+                  className={`px-5 py-3 rounded-xl text-sm font-medium border inline-flex items-center gap-2 transition cursor-pointer ${
+                    inWatchlist
+                      ? 'bg-brand-azul/50 border-brand-arena/70 text-brand-arena-light'
+                      : 'bg-brand-negro-card border-brand-azul/60 hover:border-brand-arena/60 text-brand-blanco'
+                  }`}
                 >
-                  <Play className="w-4 h-4 fill-current" />
-                  Reproducir (Fase 3)
+                  {inWatchlist ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      En Mi Lista
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-4 h-4 text-brand-arena" />
+                      Mi Lista
+                    </>
+                  )}
                 </button>
 
                 {user?.role === 'ADMIN' && (
@@ -261,7 +326,7 @@ export function TitleDetailPage() {
                     className="px-4 py-3 rounded-xl bg-brand-negro-card border border-brand-azul/60 hover:border-brand-arena/60 text-xs font-mono text-brand-gris-light hover:text-brand-blanco inline-flex items-center gap-2 cursor-pointer"
                   >
                     <Wrench className="w-3.5 h-3.5 text-brand-arena" />
-                    TMDB #{title.tmdbId} · Corregir match
+                    TMDB #{title.tmdbId} · Corregir
                   </button>
                 )}
               </div>
@@ -291,12 +356,12 @@ export function TitleDetailPage() {
                     disabled={rematchMutation.isPending}
                     className="px-4 py-2 rounded-lg bg-brand-arena text-brand-negro font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${rematchMutation.isPending ? 'animate-spin' : ''}`} />
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${rematchMutation.isPending ? 'animate-spin' : ''}`}
+                    />
                     Actualizar
                   </button>
-                  {rematchError && (
-                    <p className="w-full text-xs text-rose-300">{rematchError}</p>
-                  )}
+                  {rematchError && <p className="w-full text-xs text-rose-300">{rematchError}</p>}
                 </form>
               )}
             </div>
@@ -328,40 +393,71 @@ export function TitleDetailPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {seasonEpisodes.map((ep) => {
                   const stillSrc = resolveMediaImageUrl(ep.stillUrl);
+                  const epProgress = ep.progress;
+                  const targetUrl = ep.mediaFile ? `/watch/${ep.mediaFile.id}` : '#';
+
                   return (
-                    <div
+                    <Link
                       key={ep.id}
-                      className="p-4 rounded-2xl bg-brand-negro-card border border-brand-azul/40 flex gap-4 items-start"
+                      to={targetUrl}
+                      className="group p-4 rounded-2xl bg-brand-negro-card border border-brand-azul/40 hover:border-brand-arena/70 flex gap-4 items-start transition"
                     >
                       <div className="w-32 sm:w-40 aspect-video rounded-xl overflow-hidden bg-brand-negro-surface border border-brand-azul/50 shrink-0 relative">
                         {stillSrc ? (
-                          <img src={stillSrc} alt={ep.name} className="w-full h-full object-cover" />
+                          <img
+                            src={stillSrc}
+                            alt={ep.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-brand-arena/60">
                             <Tv className="w-6 h-6" />
                           </div>
                         )}
+
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                          <div className="w-9 h-9 rounded-full bg-brand-arena text-brand-negro flex items-center justify-center">
+                            <Play className="w-4 h-4 fill-current ml-0.5" />
+                          </div>
+                        </div>
+
                         <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-brand-negro/85 text-[10px] font-mono text-brand-arena-light">
                           S{String(ep.seasonNumber).padStart(2, '0')}E
                           {String(ep.episodeNumber).padStart(2, '0')}
                         </span>
+
+                        {epProgress && epProgress.progressPercent > 0 && (
+                          <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+                            <div
+                              className="h-full bg-brand-arena"
+                              style={{ width: `${epProgress.progressPercent}%` }}
+                            />
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex-1 min-w-0 space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-semibold text-sm text-brand-blanco line-clamp-1">
+                          <h3 className="font-semibold text-sm text-brand-blanco group-hover:text-brand-arena line-clamp-1 transition">
                             {ep.episodeNumber}. {ep.name}
                           </h3>
-                          <span className="text-[11px] font-mono text-brand-gris-light shrink-0">
-                            {formatDuration(ep.mediaFile?.durationSec ?? null, ep.runtimeMin)}
-                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {epProgress?.isCompleted && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-[10px] font-mono text-emerald-300">
+                                Visto
+                              </span>
+                            )}
+                            <span className="text-[11px] font-mono text-brand-gris-light">
+                              {formatDuration(ep.mediaFile?.durationSec ?? null, ep.runtimeMin)}
+                            </span>
+                          </div>
                         </div>
                         <p className="text-xs text-brand-gris-light line-clamp-2 leading-relaxed">
                           {ep.overview || 'Sin sinopsis disponible.'}
                         </p>
                         {ep.mediaFile && <TechnicalBadges file={ep.mediaFile} />}
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>

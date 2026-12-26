@@ -6,6 +6,7 @@ import { AdminPage } from './pages/AdminPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { PlayerPage } from './pages/PlayerPage';
 import { ProfilesPage } from './pages/ProfilesPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SetupPage } from './pages/SetupPage';
@@ -126,6 +127,21 @@ export function App() {
             <Navigate to="/profiles" replace />
           ) : (
             <TitleDetailPage />
+          )
+        }
+      />
+
+      <Route
+        path="/watch/:mediaFileId"
+        element={
+          needsSetup ? (
+            <Navigate to="/setup" replace />
+          ) : !isAuthenticated ? (
+            <Navigate to="/login" replace />
+          ) : !activeProfile ? (
+            <Navigate to="/profiles" replace />
+          ) : (
+            <PlayerPage />
           )
         }
       />

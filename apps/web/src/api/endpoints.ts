@@ -3,6 +3,7 @@ import type {
   AuthMeResponse,
   AuthResponse,
   AuthStatusResponse,
+  BeaconProgressRequest,
   CatalogHomeResponse,
   CreateInvitationRequest,
   CreateInvitationResponse,
@@ -12,6 +13,7 @@ import type {
   LibraryRootDto,
   LoginRequest,
   MediaType,
+  PlaybackContextDto,
   ProfileDto,
   RegisterWithInviteRequest,
   ScanResultDto,
@@ -20,7 +22,9 @@ import type {
   TitleDetailDto,
   UpdateLibraryRootRequest,
   UpdateProfileRequest,
+  UpdateProgressRequest,
   UserDto,
+  WatchProgressDto,
 } from '@condortv/shared';
 import { apiFetch, getApiBaseUrl } from './client';
 
@@ -106,6 +110,45 @@ export const catalogApi = {
   },
 
   detail: (id: string) => apiFetch<{ title: TitleDetailDto }>(`/api/catalog/titles/${id}`),
+};
+
+export const playbackApi = {
+  createTicket: (mediaFileId: string) =>
+    apiFetch<PlaybackContextDto>('/api/playback/ticket', {
+      method: 'POST',
+      body: JSON.stringify({ mediaFileId }),
+    }),
+};
+
+export const memoryApi = {
+  saveProgress: (body: UpdateProgressRequest) =>
+    apiFetch<{ progress: WatchProgressDto }>('/api/progress', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  sendProgressBeacon: (body: BeaconProgressRequest) => {
+    const url = `${getApiBaseUrl()}/api/progress/beacon`;
+    const blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
+    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      navigator.sendBeacon(url, blob);
+    }
+  },
+
+  clearProgress: (titleId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/progress/${titleId}`, {
+      method: 'DELETE',
+    }),
+
+  addToWatchlist: (titleId: string) =>
+    apiFetch<{ inWatchlist: boolean }>(`/api/watchlist/${titleId}`, {
+      method: 'POST',
+    }),
+
+  removeFromWatchlist: (titleId: string) =>
+    apiFetch<{ inWatchlist: boolean }>(`/api/watchlist/${titleId}`, {
+      method: 'DELETE',
+    }),
 };
 
 export const adminApi = {

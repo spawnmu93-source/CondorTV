@@ -10,6 +10,13 @@ import type {
 import { db } from '../../db/index.js';
 import { episodes, mediaFiles, titles } from '../../db/schema.js';
 import { AppError } from '../auth/auth.service.js';
+import {
+  computeResumeTargetForTitle,
+  getContinueWatchingItems,
+  getProfileProgressForTitle,
+  getWatchlistTitleCards,
+  isTitleInWatchlist,
+} from '../memory/memory.service.js';
 
 function parseGenres(genresJson: string): string[] {
   try {
@@ -59,7 +66,7 @@ function getAvailableTitleIds(): Set<string> {
   return new Set(rows.map((r) => r.titleId));
 }
 
-export function getCatalogHome(): CatalogHomeResponse {
+export function getCatalogHome(profileId?: string | null): CatalogHomeResponse {
   const availableIds = getAvailableTitleIds();
   const allTitles = db
     .select()
@@ -90,8 +97,15 @@ export function getCatalogHome(): CatalogHomeResponse {
     .slice(0, 6)
     .map(([genre, items]) => ({ genre, items }));
 
+  const continueWatching = profileId ? getContinueWatchingItems(profileId, toTitleCardDto) : [];
+  const watchlist = profileId
+    ? getWatchlistTitleCards(profileId, toTitleCardDto, availableIds)
+    : [];
+
   return {
     featured,
+    continueWatching,
+    watchlist,
     recent,
     movies,
     series,
@@ -135,7 +149,7 @@ export function searchCatalogTitles(filters: {
   return list;
 }
 
-export function getTitleDetail(titleId: string): TitleDetailDto {
+export function getTitleDetail(titleId: string, profileId?: string | null): TitleDetailDto {
   const row = db.select().from(titles).where(eq(titles.id, titleId)).get();
   if (!row) {
     throw new AppError(404, 'TitleNotFound', 'Título no encontrado');
@@ -149,15 +163,22 @@ export function getTitleDetail(titleId: string): TitleDetailDto {
     .filter((f) => f.status === 'AVAILABLE');
 
   const card = toTitleCardDto(row);
+  const inWatchlist = profileId ? isTitleInWatchlist(profileId, row.id) : false;
 
   if (row.type === 'MOVIE') {
     const movieFile = files[0] ? toMediaFileInfoDto(files[0]) : null;
+    const resumeTarget = profileId
+      ? computeResumeTargetForTitle(profileId, row, movieFile?.id ?? null, [])
+      : null;
+
     return {
       ...card,
       originalTitle: row.originalTitle,
       overview: row.overview,
       mediaFile: movieFile,
       episodes: [],
+      inWatchlist,
+      resumeTarget,
     };
   }
 
@@ -169,6 +190,7 @@ export function getTitleDetail(titleId: string): TitleDetailDto {
     .all();
 
   const fileByEpId = new Map(files.filter((f) => f.episodeId).map((f) => [f.episodeId!, f]));
+  const progressInfo = profileId ? getProfileProgressForTitle(profileId, row.id) : null;
 
   const episodeDtos: EpisodeDto[] = epRows
     .filter((ep) => fileByEpId.has(ep.id))
@@ -182,7 +204,12 @@ export function getTitleDetail(titleId: string): TitleDetailDto {
       stillUrl: ep.stillPath,
       runtimeMin: ep.runtimeMin,
       mediaFile: toMediaFileInfoDto(fileByEpId.get(ep.id)!),
+      progress: progressInfo?.episodeProgressMap.get(ep.id) ?? null,
     }));
+
+  const resumeTarget = profileId
+    ? computeResumeTargetForTitle(profileId, row, null, episodeDtos)
+    : null;
 
   return {
     ...card,
@@ -190,5 +217,7 @@ export function getTitleDetail(titleId: string): TitleDetailDto {
     overview: row.overview,
     mediaFile: null,
     episodes: episodeDtos,
+    inWatchlist,
+    resumeTarget,
   };
 }

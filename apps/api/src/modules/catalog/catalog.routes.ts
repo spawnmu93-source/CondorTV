@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { MediaTypeSchema } from '@condortv/shared';
-import { requireAuth } from '../auth/auth.middleware.js';
+import { requireAuth, resolveOptionalProfileId } from '../auth/auth.middleware.js';
 import { resolveCachedImagePath } from '../tmdb/image-cache.js';
 import { getCatalogHome, getTitleDetail, searchCatalogTitles } from './catalog.service.js';
 
@@ -20,8 +20,9 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.get('/api/catalog/home', { preHandler: requireAuth }, async () => {
-    return getCatalogHome();
+  app.get('/api/catalog/home', { preHandler: requireAuth }, async (request) => {
+    const profileId = resolveOptionalProfileId(request);
+    return getCatalogHome(profileId);
   });
 
   app.get<{ Querystring: { type?: string; genre?: string; q?: string } }>(
@@ -44,7 +45,8 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
     '/api/catalog/titles/:id',
     { preHandler: requireAuth },
     async (request) => {
-      return { title: getTitleDetail(request.params.id) };
+      const profileId = resolveOptionalProfileId(request);
+      return { title: getTitleDetail(request.params.id, profileId) };
     },
   );
 }

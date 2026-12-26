@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { MediaType } from '@condortv/shared';
 import { Film, HardDrive, Info, Search, Shield, Star, X } from 'lucide-react';
 import { catalogApi, resolveMediaImageUrl } from '../api/endpoints';
+import { ContinueWatchingCarousel } from '../components/ContinueWatchingCarousel';
 import { MediaCarousel } from '../components/MediaCarousel';
 import { Navbar } from '../components/Navbar';
 import { TitleCard } from '../components/TitleCard';
@@ -17,7 +18,7 @@ export function HomePage() {
   const isFiltering = searchText.trim().length > 0 || typeFilter !== 'ALL';
 
   const homeQuery = useQuery({
-    queryKey: ['catalog', 'home'],
+    queryKey: ['catalog', 'home', activeProfile?.id],
     queryFn: catalogApi.home,
   });
 
@@ -122,7 +123,6 @@ export function HomePage() {
           Cargando catálogo de {activeProfile?.name}...
         </div>
       ) : !homeData || homeData.totalCount === 0 ? (
-        /* Empty Catalog Onboarding */
         <main className="max-w-4xl mx-auto px-6 py-16">
           <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-br from-brand-negro-card to-brand-azul/30 border border-brand-azul/60 shadow-2xl space-y-6">
             <div className="w-12 h-12 rounded-2xl bg-brand-negro-surface border border-brand-arena/50 flex items-center justify-center">
@@ -155,7 +155,6 @@ export function HomePage() {
           </div>
         </main>
       ) : (
-        /* Full Catalog View */
         <div className="space-y-10 pb-16">
           {featured && (
             <section className="relative min-h-[380px] sm:min-h-[460px] flex items-end border-b border-brand-azul/40 overflow-hidden">
@@ -213,7 +212,7 @@ export function HomePage() {
                     className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-arena to-brand-arena-dark text-brand-negro font-semibold text-sm inline-flex items-center gap-2 hover:brightness-110 transition"
                   >
                     <Info className="w-4 h-4" />
-                    Ver detalles
+                    Ver y Reproducir
                   </Link>
                   <span className="px-4 py-3 rounded-xl bg-brand-negro-card/85 border border-brand-azul/50 text-xs font-mono text-brand-gris-light inline-flex items-center gap-2">
                     <Film className="w-4 h-4 text-brand-arena" />
@@ -225,6 +224,8 @@ export function HomePage() {
           )}
 
           <main className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+            <ContinueWatchingCarousel items={homeData.continueWatching} />
+            <MediaCarousel title="Mi Lista" items={homeData.watchlist} />
             <MediaCarousel title="Recién Agregados" items={homeData.recent} />
             <MediaCarousel title="Películas" items={homeData.movies} />
             <MediaCarousel title="Series" items={homeData.series} />

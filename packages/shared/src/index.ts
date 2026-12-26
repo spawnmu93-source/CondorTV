@@ -232,6 +232,17 @@ export const TitleCardDtoSchema = z.object({
 });
 export type TitleCardDto = z.infer<typeof TitleCardDtoSchema>;
 
+export const WatchProgressDtoSchema = z.object({
+  titleId: z.string(),
+  episodeId: z.string().nullable(),
+  positionSec: z.number(),
+  durationSec: z.number(),
+  isCompleted: z.boolean(),
+  progressPercent: z.number(),
+  updatedAt: z.string(),
+});
+export type WatchProgressDto = z.infer<typeof WatchProgressDtoSchema>;
+
 export const EpisodeDtoSchema = z.object({
   id: z.string(),
   titleId: z.string(),
@@ -242,19 +253,48 @@ export const EpisodeDtoSchema = z.object({
   stillUrl: z.string().nullable(),
   runtimeMin: z.number().nullable(),
   mediaFile: MediaFileInfoDtoSchema.nullable(),
+  progress: WatchProgressDtoSchema.nullable().optional(),
 });
 export type EpisodeDto = z.infer<typeof EpisodeDtoSchema>;
+
+export const ResumeTargetDtoSchema = z.object({
+  mediaFileId: z.string(),
+  episodeId: z.string().nullable(),
+  seasonNumber: z.number().nullable(),
+  episodeNumber: z.number().nullable(),
+  episodeName: z.string().nullable(),
+  positionSec: z.number(),
+  durationSec: z.number(),
+  isNextEpisode: z.boolean(),
+});
+export type ResumeTargetDto = z.infer<typeof ResumeTargetDtoSchema>;
 
 export const TitleDetailDtoSchema = TitleCardDtoSchema.extend({
   originalTitle: z.string().nullable(),
   overview: z.string().nullable(),
   mediaFile: MediaFileInfoDtoSchema.nullable(),
   episodes: z.array(EpisodeDtoSchema),
+  inWatchlist: z.boolean().optional(),
+  resumeTarget: ResumeTargetDtoSchema.nullable().optional(),
 });
 export type TitleDetailDto = z.infer<typeof TitleDetailDtoSchema>;
 
+export const ContinueWatchingItemDtoSchema = z.object({
+  title: TitleCardDtoSchema,
+  episode: EpisodeDtoSchema.nullable(),
+  mediaFileId: z.string(),
+  positionSec: z.number(),
+  durationSec: z.number(),
+  progressPercent: z.number(),
+  isNextEpisode: z.boolean(),
+  updatedAt: z.string(),
+});
+export type ContinueWatchingItemDto = z.infer<typeof ContinueWatchingItemDtoSchema>;
+
 export const CatalogHomeResponseSchema = z.object({
   featured: TitleCardDtoSchema.nullable(),
+  continueWatching: z.array(ContinueWatchingItemDtoSchema),
+  watchlist: z.array(TitleCardDtoSchema),
   recent: z.array(TitleCardDtoSchema),
   movies: z.array(TitleCardDtoSchema),
   series: z.array(TitleCardDtoSchema),
@@ -272,3 +312,56 @@ export const RematchTitleRequestSchema = z.object({
   tmdbId: z.coerce.number().int().positive(),
 });
 export type RematchTitleRequest = z.infer<typeof RematchTitleRequestSchema>;
+
+// ==========================================
+// Fase 3: Direct Play Tickets & User Memory
+// ==========================================
+
+export const CreatePlaybackTicketRequestSchema = z.object({
+  mediaFileId: z.string().min(1),
+});
+export type CreatePlaybackTicketRequest = z.infer<typeof CreatePlaybackTicketRequestSchema>;
+
+export const PlaybackContextDtoSchema = z.object({
+  ticket: z.string(),
+  streamPath: z.string(),
+  expiresAt: z.string(),
+  mediaFileId: z.string(),
+  titleId: z.string(),
+  titleType: MediaTypeSchema,
+  titleName: z.string(),
+  backdropUrl: z.string().nullable(),
+  episodeId: z.string().nullable(),
+  seasonNumber: z.number().nullable(),
+  episodeNumber: z.number().nullable(),
+  episodeName: z.string().nullable(),
+  resumePositionSec: z.number(),
+  durationSec: z.number().nullable(),
+  nextEpisode: z
+    .object({
+      mediaFileId: z.string(),
+      episodeId: z.string(),
+      seasonNumber: z.number(),
+      episodeNumber: z.number(),
+      name: z.string(),
+    })
+    .nullable(),
+});
+export type PlaybackContextDto = z.infer<typeof PlaybackContextDtoSchema>;
+
+export const UpdateProgressRequestSchema = z.object({
+  titleId: z.string().min(1),
+  episodeId: z.string().nullable().optional(),
+  positionSec: z.number().min(0),
+  durationSec: z.number().min(0),
+});
+export type UpdateProgressRequest = z.infer<typeof UpdateProgressRequestSchema>;
+
+export const BeaconProgressRequestSchema = z.object({
+  ticket: z.string().min(10),
+  titleId: z.string().min(1),
+  episodeId: z.string().nullable().optional(),
+  positionSec: z.number().min(0),
+  durationSec: z.number().min(0),
+});
+export type BeaconProgressRequest = z.infer<typeof BeaconProgressRequestSchema>;

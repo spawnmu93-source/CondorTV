@@ -156,3 +156,52 @@ export const mediaFiles = sqliteTable(
   },
   (table) => [uniqueIndex('idx_media_files_root_rel').on(table.libraryRootId, table.relativePath)],
 );
+
+// ==========================================
+// Fase 3: Profile Memory (Progress & Watchlist)
+// ==========================================
+
+export const watchProgress = sqliteTable(
+  'watch_progress',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    titleId: text('title_id')
+      .notNull()
+      .references(() => titles.id, { onDelete: 'cascade' }),
+    episodeId: text('episode_id').references(() => episodes.id, { onDelete: 'cascade' }),
+    targetKey: text('target_key').notNull(),
+    positionSec: real('position_sec').notNull().default(0),
+    durationSec: real('duration_sec').notNull().default(0),
+    isCompleted: integer('is_completed', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: text('updated_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [
+    uniqueIndex('idx_watch_progress_profile_target').on(
+      table.profileId,
+      table.titleId,
+      table.targetKey,
+    ),
+  ],
+);
+
+export const watchlist = sqliteTable(
+  'watchlist',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    titleId: text('title_id')
+      .notNull()
+      .references(() => titles.id, { onDelete: 'cascade' }),
+    addedAt: text('added_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex('idx_watchlist_profile_title').on(table.profileId, table.titleId)],
+);

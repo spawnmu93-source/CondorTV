@@ -114,5 +114,32 @@ export function ensureDatabaseSchema(sqlite: Database.Database): void {
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_media_files_root_rel ON media_files(library_root_id, relative_path);
     CREATE INDEX IF NOT EXISTS idx_media_files_title_id ON media_files(title_id);
+
+    CREATE TABLE IF NOT EXISTS watch_progress (
+      id TEXT PRIMARY KEY,
+      profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+      episode_id TEXT REFERENCES episodes(id) ON DELETE CASCADE,
+      target_key TEXT NOT NULL,
+      position_sec REAL NOT NULL DEFAULT 0,
+      duration_sec REAL NOT NULL DEFAULT 0,
+      is_completed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_watch_progress_profile_target
+      ON watch_progress(profile_id, title_id, target_key);
+    CREATE INDEX IF NOT EXISTS idx_watch_progress_profile_updated
+      ON watch_progress(profile_id, updated_at);
+
+    CREATE TABLE IF NOT EXISTS watchlist (
+      id TEXT PRIMARY KEY,
+      profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+      added_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_watchlist_profile_title
+      ON watchlist(profile_id, title_id);
   `);
 }

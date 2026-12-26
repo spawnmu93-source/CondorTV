@@ -98,3 +98,18 @@ export async function requireProfile(request: FastifyRequest, reply: FastifyRepl
     avatarKey: profile.avatarKey,
   };
 }
+
+export function resolveOptionalProfileId(request: FastifyRequest): string | null {
+  if (!request.authUser) return null;
+  const rawProfileId = request.headers['x-profile-id'];
+  const profileId = Array.isArray(rawProfileId) ? rawProfileId[0] : rawProfileId;
+  if (!profileId) return null;
+
+  const profile = db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(and(eq(profiles.id, profileId), eq(profiles.userId, request.authUser.id)))
+    .get();
+
+  return profile?.id ?? null;
+}
