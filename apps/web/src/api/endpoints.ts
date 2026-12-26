@@ -1,4 +1,5 @@
 import type {
+  AdminUpdateMediaRequest,
   AdminUserUpdateRequest,
   AuthMeResponse,
   AuthResponse,
@@ -8,10 +9,12 @@ import type {
   CreateInvitationRequest,
   CreateInvitationResponse,
   CreateLibraryRootRequest,
+  CreateMediaRequest,
   CreateProfileRequest,
   InvitationDto,
   LibraryRootDto,
   LoginRequest,
+  MediaRequestDto,
   MediaType,
   PlaybackContextDto,
   ProfileDto,
@@ -20,9 +23,12 @@ import type {
   SetupAdminRequest,
   TitleCardDto,
   TitleDetailDto,
+  TitleRatingsResponse,
+  TmdbSearchCandidateDto,
   UpdateLibraryRootRequest,
   UpdateProfileRequest,
   UpdateProgressRequest,
+  UpsertRatingRequest,
   UserDto,
   WatchProgressDto,
 } from '@condortv/shared';
@@ -202,5 +208,54 @@ export const adminApi = {
     apiFetch<{ title: TitleDetailDto }>(`/api/admin/titles/${titleId}/rematch`, {
       method: 'POST',
       body: JSON.stringify({ tmdbId }),
+    }),
+
+  updateRequest: (requestId: string, body: AdminUpdateMediaRequest) =>
+    apiFetch<{ request: MediaRequestDto }>(`/api/admin/requests/${requestId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+};
+
+export const ratingsApi = {
+  list: (titleId: string) => apiFetch<TitleRatingsResponse>(`/api/titles/${titleId}/ratings`),
+
+  upsert: (titleId: string, body: UpsertRatingRequest) =>
+    apiFetch<TitleRatingsResponse>(`/api/titles/${titleId}/ratings`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  remove: (titleId: string) =>
+    apiFetch<TitleRatingsResponse>(`/api/titles/${titleId}/ratings`, {
+      method: 'DELETE',
+    }),
+};
+
+export const requestsApi = {
+  searchTmdb: (q: string, type?: MediaType) => {
+    const search = new URLSearchParams({ q });
+    if (type) search.set('type', type);
+    return apiFetch<{ results: TmdbSearchCandidateDto[] }>(
+      `/api/requests/tmdb-search?${search.toString()}`,
+    );
+  },
+
+  list: () => apiFetch<{ requests: MediaRequestDto[] }>('/api/requests'),
+
+  create: (body: CreateMediaRequest) =>
+    apiFetch<{ request: MediaRequestDto }>('/api/requests', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  toggleVote: (requestId: string) =>
+    apiFetch<{ request: MediaRequestDto }>(`/api/requests/${requestId}/vote`, {
+      method: 'POST',
+    }),
+
+  remove: (requestId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/requests/${requestId}`, {
+      method: 'DELETE',
     }),
 };

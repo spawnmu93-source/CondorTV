@@ -365,3 +365,83 @@ export const BeaconProgressRequestSchema = z.object({
   durationSec: z.number().min(0),
 });
 export type BeaconProgressRequest = z.infer<typeof BeaconProgressRequestSchema>;
+
+// ==========================================
+// Fase 4: Social Ratings & TMDB Requests
+// ==========================================
+
+export const RatingDtoSchema = z.object({
+  id: z.string(),
+  titleId: z.string(),
+  profileId: z.string(),
+  profileName: z.string(),
+  profileAvatarKey: AvatarKeySchema,
+  score: z.number().int().min(1).max(5),
+  comment: z.string().nullable(),
+  hasSpoiler: z.boolean(),
+  updatedAt: z.string(),
+});
+export type RatingDto = z.infer<typeof RatingDtoSchema>;
+
+export const UpsertRatingRequestSchema = z.object({
+  score: z.coerce.number().int().min(1, 'Elegí de 1 a 5 estrellas').max(5),
+  comment: z.string().trim().max(500, 'Máximo 500 caracteres').nullable().optional(),
+  hasSpoiler: z.boolean().default(false),
+});
+export type UpsertRatingRequest = z.infer<typeof UpsertRatingRequestSchema>;
+
+export const TitleRatingsResponseSchema = z.object({
+  averageScore: z.number().nullable(),
+  totalCount: z.number(),
+  myRating: RatingDtoSchema.nullable(),
+  reviews: z.array(RatingDtoSchema),
+});
+export type TitleRatingsResponse = z.infer<typeof TitleRatingsResponseSchema>;
+
+export const TmdbSearchCandidateDtoSchema = z.object({
+  tmdbId: z.number(),
+  mediaType: MediaTypeSchema,
+  title: z.string(),
+  originalTitle: z.string().nullable(),
+  overview: z.string().nullable(),
+  releaseYear: z.number().nullable(),
+  posterUrl: z.string().nullable(),
+  tmdbRating: z.number().nullable(),
+  inLibraryTitleId: z.string().nullable(),
+  existingRequestId: z.string().nullable(),
+  existingRequestStatus: RequestStatusSchema.nullable(),
+});
+export type TmdbSearchCandidateDto = z.infer<typeof TmdbSearchCandidateDtoSchema>;
+
+export const MediaRequestDtoSchema = z.object({
+  id: z.string(),
+  tmdbId: z.number(),
+  mediaType: MediaTypeSchema,
+  title: z.string(),
+  posterUrl: z.string().nullable(),
+  releaseYear: z.number().nullable(),
+  overview: z.string().nullable(),
+  requestedByProfileId: z.string(),
+  requestedByName: z.string(),
+  requestedByAvatarKey: AvatarKeySchema,
+  status: RequestStatusSchema,
+  adminNote: z.string().nullable(),
+  votesCount: z.number(),
+  hasVoted: z.boolean(),
+  libraryTitleId: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type MediaRequestDto = z.infer<typeof MediaRequestDtoSchema>;
+
+export const CreateMediaRequestSchema = z.object({
+  tmdbId: z.coerce.number().int().positive(),
+  mediaType: MediaTypeSchema,
+});
+export type CreateMediaRequest = z.infer<typeof CreateMediaRequestSchema>;
+
+export const AdminUpdateMediaRequestSchema = z.object({
+  status: RequestStatusSchema,
+  adminNote: z.string().trim().max(240).nullable().optional(),
+});
+export type AdminUpdateMediaRequest = z.infer<typeof AdminUpdateMediaRequestSchema>;

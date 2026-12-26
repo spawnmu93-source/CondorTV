@@ -205,3 +205,71 @@ export const watchlist = sqliteTable(
   },
   (table) => [uniqueIndex('idx_watchlist_profile_title').on(table.profileId, table.titleId)],
 );
+
+// ==========================================
+// Fase 4: Social Ratings & Media Requests
+// ==========================================
+
+export const ratings = sqliteTable(
+  'ratings',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    titleId: text('title_id')
+      .notNull()
+      .references(() => titles.id, { onDelete: 'cascade' }),
+    score: integer('score').notNull(),
+    comment: text('comment'),
+    hasSpoiler: integer('has_spoiler', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: text('updated_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex('idx_ratings_profile_title').on(table.profileId, table.titleId)],
+);
+
+export const mediaRequests = sqliteTable(
+  'media_requests',
+  {
+    id: text('id').primaryKey(),
+    tmdbId: integer('tmdb_id').notNull(),
+    mediaType: text('media_type', { enum: ['MOVIE', 'SERIES'] }).notNull(),
+    title: text('title').notNull(),
+    posterUrl: text('poster_url'),
+    releaseYear: integer('release_year'),
+    overview: text('overview'),
+    requestedByProfileId: text('requested_by_profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    status: text('status', { enum: ['PENDING', 'APPROVED', 'AVAILABLE', 'REJECTED'] })
+      .notNull()
+      .default('PENDING'),
+    adminNote: text('admin_note'),
+    createdAt: text('created_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text('updated_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex('idx_media_requests_type_tmdb').on(table.mediaType, table.tmdbId)],
+);
+
+export const requestVotes = sqliteTable(
+  'request_votes',
+  {
+    id: text('id').primaryKey(),
+    requestId: text('request_id')
+      .notNull()
+      .references(() => mediaRequests.id, { onDelete: 'cascade' }),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex('idx_request_votes_req_profile').on(table.requestId, table.profileId)],
+);

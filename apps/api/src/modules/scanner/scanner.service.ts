@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { and, eq } from 'drizzle-orm';
-import type { LibraryRootDto, ScanResultDto } from '@condortv/shared';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { LibraryRootDto, MediaType, ScanResultDto } from '@condortv/shared';
 import { db } from '../../db/index.js';
-import { episodes, libraryRoots, mediaFiles, titles } from '../../db/schema.js';
+import { episodes, libraryRoots, mediaFiles, mediaRequests, titles } from '../../db/schema.js';
 import { AppError } from '../auth/auth.service.js';
 import { cacheTmdbImage } from '../tmdb/image-cache.js';
 import {
@@ -73,6 +73,22 @@ async function walkVideoFiles(rootPath: string): Promise<DiscoveredFile[]> {
   return results;
 }
 
+function markMatchingRequestsAvailable(mediaType: MediaType, tmdbId: number): void {
+  db.update(mediaRequests)
+    .set({
+      status: 'AVAILABLE',
+      updatedAt: new Date().toISOString(),
+    })
+    .where(
+      and(
+        eq(mediaRequests.mediaType, mediaType),
+        eq(mediaRequests.tmdbId, tmdbId),
+        inArray(mediaRequests.status, ['PENDING', 'APPROVED']),
+      ),
+    )
+    .run();
+}
+
 async function upsertMovieTitleByTmdbId(
   tmdbId: number,
 ): Promise<{ title: typeof titles.$inferSelect; created: boolean }> {
@@ -82,6 +98,7 @@ async function upsertMovieTitleByTmdbId(
     .where(and(eq(titles.type, 'MOVIE'), eq(titles.tmdbId, tmdbId)))
     .get();
   if (existing) {
+    markMatchingRequestsAvailable('MOVIE', tmdbId);
     return { title: existing, created: false };
   }
 
@@ -111,6 +128,7 @@ async function upsertMovieTitleByTmdbId(
     })
     .run();
 
+  markMatchingRequestsAvailable('MOVIE', tmdbId);
   return {
     title: db.select().from(titles).where(eq(titles.id, id)).get()!,
     created: true,
@@ -126,6 +144,7 @@ async function upsertSeriesTitleByTmdbId(
     .where(and(eq(titles.type, 'SERIES'), eq(titles.tmdbId, tmdbId)))
     .get();
   if (existing) {
+    markMatchingRequestsAvailable('SERIES', tmdbId);
     return { title: existing, created: false };
   }
 
@@ -156,6 +175,7 @@ async function upsertSeriesTitleByTmdbId(
     })
     .run();
 
+  markMatchingRequestsAvailable('SERIES', tmdbId);
   return {
     title: db.select().from(titles).where(eq(titles.id, id)).get()!,
     created: true,

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
+  AdminUpdateMediaRequestSchema,
   AdminUserUpdateRequestSchema,
   CreateInvitationRequestSchema,
   CreateLibraryRootRequestSchema,
@@ -15,9 +16,10 @@ import { db } from '../../db/index.js';
 import { invitations, libraryRoots, refreshTokens, users } from '../../db/schema.js';
 import { generateInviteCode, normalizeInviteCode, sha256Hex } from '../../utils/crypto.js';
 import { parseOrThrow } from '../../utils/validation.js';
-import { requireAdmin } from '../auth/auth.middleware.js';
+import { requireAdmin, resolveOptionalProfileId } from '../auth/auth.middleware.js';
 import { AppError, toUserDto } from '../auth/auth.service.js';
 import { getTitleDetail } from '../catalog/catalog.service.js';
+import { adminUpdateMediaRequest } from '../requests/requests.service.js';
 import {
   rematchTitleTmdb,
   scanLibraryRoots,
@@ -224,5 +226,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const body = parseOrThrow(RematchTitleRequestSchema, request.body);
     await rematchTitleTmdb(request.params.id, body.tmdbId);
     return { title: getTitleDetail(request.params.id) };
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/admin/requests/:id', async (request) => {
+    const body = parseOrThrow(AdminUpdateMediaRequestSchema, request.body);
+    const profileId = resolveOptionalProfileId(request) ?? '';
+    const updated = adminUpdateMediaRequest(request.params.id, body, profileId);
+    return { request: updated };
   });
 }

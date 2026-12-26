@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage';
 import { PlayerPage } from './pages/PlayerPage';
 import { ProfilesPage } from './pages/ProfilesPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { RequestsPage } from './pages/RequestsPage';
 import { SetupPage } from './pages/SetupPage';
 import { TitleDetailPage } from './pages/TitleDetailPage';
 import { useAuthStore } from './stores/authStore';
@@ -142,6 +143,21 @@ export function App() {
             <Navigate to="/profiles" replace />
           ) : (
             <PlayerPage />
+          )
+        }
+      />
+
+      <Route
+        path="/requests"
+        element={
+          needsSetup ? (
+            <Navigate to="/setup" replace />
+          ) : !isAuthenticated ? (
+            <Navigate to="/login" replace />
+          ) : !activeProfile ? (
+            <Navigate to="/profiles" replace />
+          ) : (
+            <RequestsPage />
           )
         }
       />

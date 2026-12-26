@@ -171,3 +171,64 @@ export async function getTvSeasonFromTmdb(
     return null;
   }
 }
+
+export interface TmdbSearchRawItem {
+  tmdbId: number;
+  mediaType: 'MOVIE' | 'SERIES';
+  title: string;
+  originalTitle: string | null;
+  overview: string | null;
+  releaseYear: number | null;
+  posterUrl: string | null;
+  tmdbRating: number | null;
+}
+
+export async function searchTmdbForRequests(
+  query: string,
+  mediaType?: 'MOVIE' | 'SERIES',
+): Promise<TmdbSearchRawItem[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  const results: TmdbSearchRawItem[] = [];
+
+  if (!mediaType || mediaType === 'MOVIE') {
+    const movies = await tmdbFetch<{ results: TmdbMovieResult[] }>('/search/movie', {
+      query: trimmed,
+      include_adult: 'false',
+    });
+    for (const m of movies.results.slice(0, 12)) {
+      results.push({
+        tmdbId: m.id,
+        mediaType: 'MOVIE',
+        title: m.title,
+        originalTitle: m.original_title || null,
+        overview: m.overview || null,
+        releaseYear: extractYear(m.release_date),
+        posterUrl: m.poster_path ? `https://image.tmdb.org/t/p/w342${m.poster_path}` : null,
+        tmdbRating: m.vote_average ? Number(m.vote_average.toFixed(1)) : null,
+      });
+    }
+  }
+
+  if (!mediaType || mediaType === 'SERIES') {
+    const series = await tmdbFetch<{ results: TmdbTvResult[] }>('/search/tv', {
+      query: trimmed,
+      include_adult: 'false',
+    });
+    for (const s of series.results.slice(0, 12)) {
+      results.push({
+        tmdbId: s.id,
+        mediaType: 'SERIES',
+        title: s.name,
+        originalTitle: s.original_name || null,
+        overview: s.overview || null,
+        releaseYear: extractYear(s.first_air_date),
+        posterUrl: s.poster_path ? `https://image.tmdb.org/t/p/w342${s.poster_path}` : null,
+        tmdbRating: s.vote_average ? Number(s.vote_average.toFixed(1)) : null,
+      });
+    }
+  }
+
+  return results;
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, ChevronDown, Film, LogOut, Shield, Users } from 'lucide-react';
+import { Activity, ChevronDown, Film, LogOut, MessageSquarePlus, Shield, Users } from 'lucide-react';
 import { authApi } from '../api/endpoints';
 import { useAuthStore } from '../stores/authStore';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -54,6 +54,11 @@ export function Navbar() {
             <Link to="/" className={navLinkClass('/')}>
               Inicio
             </Link>
+            {activeProfile && (
+              <Link to="/requests" className={navLinkClass('/requests')}>
+                Pedidos
+              </Link>
+            )}
             {user?.role === 'ADMIN' && (
               <Link to="/admin" className={navLinkClass('/admin')}>
                 Admin
@@ -110,6 +115,15 @@ export function Navbar() {
                   <Users className="w-4 h-4 text-brand-arena" />
                   Cambiar perfil
                 </button>
+
+                <Link
+                  to="/requests"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full px-4 py-2.5 text-left text-sm text-brand-blanco hover:bg-brand-azul/40 flex items-center gap-2.5"
+                >
+                  <MessageSquarePlus className="w-4 h-4 text-brand-arena" />
+                  Pedidos de Títulos
+                </Link>
 
                 {user?.role === 'ADMIN' && (
                   <Link

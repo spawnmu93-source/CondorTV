@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import type { MediaType, ScanResultDto } from '@condortv/shared';
+import type { MediaType, RequestStatus, ScanResultDto } from '@condortv/shared';
 import {
   Check,
   Copy,
   FolderPlus,
   HardDrive,
+  MessageSquarePlus,
   Plus,
   RefreshCw,
   Shield,
@@ -17,13 +18,15 @@ import {
   Users,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
-import { adminApi } from '../api/endpoints';
+import { adminApi, requestsApi } from '../api/endpoints';
 import { Navbar } from '../components/Navbar';
 import { useAuthStore } from '../stores/authStore';
 
 export function AdminPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'library' ? 'library' : 'users';
+  const tabParam = searchParams.get('tab');
+  const activeTab =
+    tabParam === 'library' ? 'library' : tabParam === 'requests' ? 'requests' : 'users';
 
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
@@ -52,6 +55,20 @@ export function AdminPage() {
   const rootsQuery = useQuery({
     queryKey: ['admin', 'library-roots'],
     queryFn: adminApi.listLibraryRoots,
+  });
+
+  const requestsQuery = useQuery({
+    queryKey: ['admin', 'requests'],
+    queryFn: requestsApi.list,
+  });
+
+  const updateRequestMutation = useMutation({
+    mutationFn: (vars: { id: string; status: RequestStatus; adminNote?: string | null }) =>
+      adminApi.updateRequest(vars.id, { status: vars.status, adminNote: vars.adminNote }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'requests'] });
+      queryClient.invalidateQueries({ queryKey: ['requests'] });
+    },
   });
 
   const createInviteMutation = useMutation({
@@ -178,6 +195,18 @@ export function AdminPage() {
             >
               <HardDrive className="w-4 h-4" />
               Discos y Escaneo
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchParams({ tab: 'requests' })}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-2 ${
+                activeTab === 'requests'
+                  ? 'bg-brand-arena text-brand-negro border-brand-arena'
+                  : 'bg-brand-negro-card text-brand-gris-light border-brand-azul/50 hover:text-brand-blanco'
+              }`}
+            >
+              <MessageSquarePlus className="w-4 h-4" />
+              Pedidos ({requestsQuery.data?.requests.filter((r) => r.status === 'PENDING').length ?? 0})
             </button>
           </div>
         </div>
@@ -405,7 +434,7 @@ export function AdminPage() {
               </div>
             </section>
           </>
-        ) : (
+        ) : activeTab === 'library' ? (
           /* Library Roots & Scanner Tab */
           <>
             <section className="p-6 rounded-2xl bg-brand-negro-card border border-brand-azul/50 space-y-5">
@@ -578,6 +607,54 @@ export function AdminPage() {
               </div>
             </section>
           </>
+        ) : (
+          <section className="p-6 rounded-2xl bg-brand-negro-card border border-brand-azul/50 space-y-4">
+            <h2 className="font-[var(--font-display)] text-lg font-semibold flex items-center gap-2">
+              <MessageSquarePlus className="w-4 h-4 text-brand-arena" />
+              Gestión de Pedidos de Amigos
+            </h2>
+
+            <div className="space-y-3">
+              {requestsQuery.data?.requests.map((req) => (
+                <div
+                  key={req.id}
+                  className="p-4 rounded-xl bg-brand-negro-surface border border-brand-azul/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-mono text-brand-arena">
+                      {req.mediaType} · {req.releaseYear ?? '—'} · {req.votesCount} votos · Pedido por{' '}
+                      {req.requestedByName}
+                    </div>
+                    <div className="font-semibold text-sm text-brand-blanco">{req.title}</div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={req.status}
+                      onChange={(e) =>
+                        updateRequestMutation.mutate({
+                          id: req.id,
+                          status: e.target.value as RequestStatus,
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-brand-negro border border-brand-azul/60 text-xs font-mono text-brand-blanco focus:outline-none focus:border-brand-arena"
+                    >
+                      <option value="PENDING">Pendiente</option>
+                      <option value="APPROVED">Aprobado</option>
+                      <option value="AVAILABLE">Disponible</option>
+                      <option value="REJECTED">Rechazado</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+
+              {requestsQuery.data?.requests.length === 0 && (
+                <p className="text-xs text-brand-gris-light py-6 text-center">
+                  Todavía no hay pedidos de tus amigos.
+                </p>
+              )}
+            </div>
+          </section>
         )}
       </main>
     </div>

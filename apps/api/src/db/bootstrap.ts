@@ -141,5 +141,46 @@ export function ensureDatabaseSchema(sqlite: Database.Database): void {
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_watchlist_profile_title
       ON watchlist(profile_id, title_id);
+
+    CREATE TABLE IF NOT EXISTS ratings (
+      id TEXT PRIMARY KEY,
+      profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+      score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
+      comment TEXT,
+      has_spoiler INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_ratings_profile_title
+      ON ratings(profile_id, title_id);
+
+    CREATE TABLE IF NOT EXISTS media_requests (
+      id TEXT PRIMARY KEY,
+      tmdb_id INTEGER NOT NULL,
+      media_type TEXT NOT NULL CHECK (media_type IN ('MOVIE', 'SERIES')),
+      title TEXT NOT NULL,
+      poster_url TEXT,
+      release_year INTEGER,
+      overview TEXT,
+      requested_by_profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'AVAILABLE', 'REJECTED')),
+      admin_note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_media_requests_type_tmdb
+      ON media_requests(media_type, tmdb_id);
+
+    CREATE TABLE IF NOT EXISTS request_votes (
+      id TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL REFERENCES media_requests(id) ON DELETE CASCADE,
+      profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_request_votes_req_profile
+      ON request_votes(request_id, profile_id);
   `);
 }

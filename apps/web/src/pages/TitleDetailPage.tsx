@@ -17,6 +17,7 @@ import {
 import { ApiError } from '../api/client';
 import { adminApi, catalogApi, memoryApi, resolveMediaImageUrl } from '../api/endpoints';
 import { Navbar } from '../components/Navbar';
+import { RatingsSection } from '../components/RatingsSection';
 import { useAuthStore } from '../stores/authStore';
 
 function formatBytes(bytes: number): string {
@@ -463,6 +464,9 @@ export function TitleDetailPage() {
               </div>
             </section>
           )}
+
+          {/* Community Ratings & Spoiler-Protected Reviews */}
+          <RatingsSection titleId={title.id} />
         </main>
       </div>
     </div>

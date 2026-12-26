@@ -12,6 +12,8 @@ import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import { memoryRoutes } from './modules/memory/memory.routes.js';
 import { playbackRoutes } from './modules/playback/playback.routes.js';
 import { profileRoutes } from './modules/profiles/profiles.routes.js';
+import { requestsRoutes } from './modules/requests/requests.routes.js';
+import { ratingsRoutes } from './modules/social/ratings.routes.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -104,6 +106,8 @@ export async function buildApp() {
   await app.register(catalogRoutes);
   await app.register(memoryRoutes);
   await app.register(playbackRoutes);
+  await app.register(ratingsRoutes);
+  await app.register(requestsRoutes);
 
   return app;
 }
