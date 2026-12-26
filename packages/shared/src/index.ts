@@ -163,3 +163,112 @@ export const AdminUserUpdateRequestSchema = z.object({
   isActive: z.boolean().optional(),
 });
 export type AdminUserUpdateRequest = z.infer<typeof AdminUserUpdateRequestSchema>;
+
+// ==========================================
+// Fase 2: Library Roots, Scanner & Catalog
+// ==========================================
+
+export const LibraryRootDtoSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  path: z.string(),
+  mediaType: MediaTypeSchema,
+  isEnabled: z.boolean(),
+  lastScannedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type LibraryRootDto = z.infer<typeof LibraryRootDtoSchema>;
+
+export const CreateLibraryRootRequestSchema = z.object({
+  label: z.string().trim().min(1, 'Ingresá una etiqueta').max(60),
+  path: z.string().trim().min(1, 'Ingresá la ruta del disco o carpeta'),
+  mediaType: MediaTypeSchema,
+});
+export type CreateLibraryRootRequest = z.infer<typeof CreateLibraryRootRequestSchema>;
+
+export const UpdateLibraryRootRequestSchema = z.object({
+  label: z.string().trim().min(1).max(60).optional(),
+  isEnabled: z.boolean().optional(),
+});
+export type UpdateLibraryRootRequest = z.infer<typeof UpdateLibraryRootRequestSchema>;
+
+export const ScanResultDtoSchema = z.object({
+  scannedFiles: z.number(),
+  skippedUnchanged: z.number(),
+  addedTitles: z.number(),
+  addedEpisodes: z.number(),
+  updatedFiles: z.number(),
+  missingFiles: z.number(),
+  errors: z.array(z.string()),
+  durationMs: z.number(),
+});
+export type ScanResultDto = z.infer<typeof ScanResultDtoSchema>;
+
+export const MediaFileInfoDtoSchema = z.object({
+  id: z.string(),
+  sizeBytes: z.number(),
+  durationSec: z.number().nullable(),
+  videoCodec: z.string().nullable(),
+  audioCodec: z.string().nullable(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  faststartOk: z.boolean().nullable(),
+  status: z.enum(['AVAILABLE', 'MISSING']),
+});
+export type MediaFileInfoDto = z.infer<typeof MediaFileInfoDtoSchema>;
+
+export const TitleCardDtoSchema = z.object({
+  id: z.string(),
+  type: MediaTypeSchema,
+  tmdbId: z.number(),
+  title: z.string(),
+  releaseYear: z.number().nullable(),
+  posterUrl: z.string().nullable(),
+  backdropUrl: z.string().nullable(),
+  genres: z.array(z.string()),
+  tmdbRating: z.number().nullable(),
+  runtimeMin: z.number().nullable(),
+  createdAt: z.string(),
+});
+export type TitleCardDto = z.infer<typeof TitleCardDtoSchema>;
+
+export const EpisodeDtoSchema = z.object({
+  id: z.string(),
+  titleId: z.string(),
+  seasonNumber: z.number(),
+  episodeNumber: z.number(),
+  name: z.string(),
+  overview: z.string().nullable(),
+  stillUrl: z.string().nullable(),
+  runtimeMin: z.number().nullable(),
+  mediaFile: MediaFileInfoDtoSchema.nullable(),
+});
+export type EpisodeDto = z.infer<typeof EpisodeDtoSchema>;
+
+export const TitleDetailDtoSchema = TitleCardDtoSchema.extend({
+  originalTitle: z.string().nullable(),
+  overview: z.string().nullable(),
+  mediaFile: MediaFileInfoDtoSchema.nullable(),
+  episodes: z.array(EpisodeDtoSchema),
+});
+export type TitleDetailDto = z.infer<typeof TitleDetailDtoSchema>;
+
+export const CatalogHomeResponseSchema = z.object({
+  featured: TitleCardDtoSchema.nullable(),
+  recent: z.array(TitleCardDtoSchema),
+  movies: z.array(TitleCardDtoSchema),
+  series: z.array(TitleCardDtoSchema),
+  genres: z.array(
+    z.object({
+      genre: z.string(),
+      items: z.array(TitleCardDtoSchema),
+    }),
+  ),
+  totalCount: z.number(),
+});
+export type CatalogHomeResponse = z.infer<typeof CatalogHomeResponseSchema>;
+
+export const RematchTitleRequestSchema = z.object({
+  tmdbId: z.coerce.number().int().positive(),
+});
+export type RematchTitleRequest = z.infer<typeof RematchTitleRequestSchema>;

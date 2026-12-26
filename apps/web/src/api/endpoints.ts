@@ -3,18 +3,34 @@ import type {
   AuthMeResponse,
   AuthResponse,
   AuthStatusResponse,
+  CatalogHomeResponse,
   CreateInvitationRequest,
   CreateInvitationResponse,
+  CreateLibraryRootRequest,
   CreateProfileRequest,
   InvitationDto,
+  LibraryRootDto,
   LoginRequest,
+  MediaType,
   ProfileDto,
   RegisterWithInviteRequest,
+  ScanResultDto,
   SetupAdminRequest,
+  TitleCardDto,
+  TitleDetailDto,
+  UpdateLibraryRootRequest,
   UpdateProfileRequest,
   UserDto,
 } from '@condortv/shared';
-import { apiFetch } from './client';
+import { apiFetch, getApiBaseUrl } from './client';
+
+export function resolveMediaImageUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return path;
+  }
+  return `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+}
 
 export const authApi = {
   status: () => apiFetch<AuthStatusResponse>('/api/auth/status', { skipAuth: true }),
@@ -77,6 +93,21 @@ export const profilesApi = {
     }),
 };
 
+export const catalogApi = {
+  home: () => apiFetch<CatalogHomeResponse>('/api/catalog/home'),
+
+  titles: (params?: { type?: MediaType; genre?: string; q?: string }) => {
+    const search = new URLSearchParams();
+    if (params?.type) search.set('type', params.type);
+    if (params?.genre) search.set('genre', params.genre);
+    if (params?.q) search.set('q', params.q);
+    const qs = search.toString();
+    return apiFetch<{ items: TitleCardDto[] }>(`/api/catalog/titles${qs ? `?${qs}` : ''}`);
+  },
+
+  detail: (id: string) => apiFetch<{ title: TitleDetailDto }>(`/api/catalog/titles/${id}`),
+};
+
 export const adminApi = {
   listInvitations: () => apiFetch<{ invitations: InvitationDto[] }>('/api/admin/invitations'),
 
@@ -97,5 +128,36 @@ export const adminApi = {
     apiFetch<{ user: UserDto }>(`/api/admin/users/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
+    }),
+
+  listLibraryRoots: () => apiFetch<{ roots: LibraryRootDto[] }>('/api/admin/library-roots'),
+
+  createLibraryRoot: (body: CreateLibraryRootRequest) =>
+    apiFetch<{ root: LibraryRootDto }>('/api/admin/library-roots', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  updateLibraryRoot: (id: string, body: UpdateLibraryRootRequest) =>
+    apiFetch<{ root: LibraryRootDto }>(`/api/admin/library-roots/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  deleteLibraryRoot: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/api/admin/library-roots/${id}`, {
+      method: 'DELETE',
+    }),
+
+  scanLibrary: (rootId?: string) =>
+    apiFetch<{ result: ScanResultDto }>('/api/admin/scan', {
+      method: 'POST',
+      body: JSON.stringify(rootId ? { rootId } : {}),
+    }),
+
+  rematchTitle: (titleId: string, tmdbId: number) =>
+    apiFetch<{ title: TitleDetailDto }>(`/api/admin/titles/${titleId}/rematch`, {
+      method: 'POST',
+      body: JSON.stringify({ tmdbId }),
     }),
 };

@@ -8,6 +8,7 @@ import { checkDatabaseHealth } from './db/index.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AppError } from './modules/auth/auth.service.js';
+import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import { profileRoutes } from './modules/profiles/profiles.routes.js';
 
 const execFileAsync = promisify(execFile);
@@ -98,6 +99,7 @@ export async function buildApp() {
   await app.register(authRoutes);
   await app.register(profileRoutes);
   await app.register(adminRoutes);
+  await app.register(catalogRoutes);
 
   return app;
 }

@@ -50,5 +50,69 @@ export function ensureDatabaseSchema(sqlite: Database.Database): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);
+
+    CREATE TABLE IF NOT EXISTS library_roots (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      path TEXT NOT NULL UNIQUE,
+      media_type TEXT NOT NULL CHECK (media_type IN ('MOVIE', 'SERIES')),
+      is_enabled INTEGER NOT NULL DEFAULT 1,
+      last_scanned_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS titles (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL CHECK (type IN ('MOVIE', 'SERIES')),
+      tmdb_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      original_title TEXT,
+      overview TEXT,
+      release_year INTEGER,
+      genres_json TEXT NOT NULL DEFAULT '[]',
+      poster_path TEXT,
+      backdrop_path TEXT,
+      tmdb_rating REAL,
+      runtime_min INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_titles_type_tmdb ON titles(type, tmdb_id);
+
+    CREATE TABLE IF NOT EXISTS episodes (
+      id TEXT PRIMARY KEY,
+      title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+      season_number INTEGER NOT NULL,
+      episode_number INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      overview TEXT,
+      still_path TEXT,
+      runtime_min INTEGER
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_episodes_title_se ON episodes(title_id, season_number, episode_number);
+
+    CREATE TABLE IF NOT EXISTS media_files (
+      id TEXT PRIMARY KEY,
+      library_root_id TEXT NOT NULL REFERENCES library_roots(id) ON DELETE CASCADE,
+      title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+      episode_id TEXT REFERENCES episodes(id) ON DELETE CASCADE,
+      relative_path TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      duration_sec REAL,
+      video_codec TEXT,
+      audio_codec TEXT,
+      width INTEGER,
+      height INTEGER,
+      faststart_ok INTEGER,
+      file_mtime TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'AVAILABLE' CHECK (status IN ('AVAILABLE', 'MISSING')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_media_files_root_rel ON media_files(library_root_id, relative_path);
+    CREATE INDEX IF NOT EXISTS idx_media_files_title_id ON media_files(title_id);
   `);
 }

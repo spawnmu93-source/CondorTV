@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ProfilesPage } from './pages/ProfilesPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SetupPage } from './pages/SetupPage';
+import { TitleDetailPage } from './pages/TitleDetailPage';
 import { useAuthStore } from './stores/authStore';
 
 function FullScreenLoader() {
@@ -110,6 +111,21 @@ export function App() {
             <Navigate to="/" replace />
           ) : (
             <AdminPage />
+          )
+        }
+      />
+
+      <Route
+        path="/title/:id"
+        element={
+          needsSetup ? (
+            <Navigate to="/setup" replace />
+          ) : !isAuthenticated ? (
+            <Navigate to="/login" replace />
+          ) : !activeProfile ? (
+            <Navigate to="/profiles" replace />
+          ) : (
+            <TitleDetailPage />
           )
         }
       />

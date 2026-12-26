@@ -1,17 +1,28 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   AdminUserUpdateRequestSchema,
   CreateInvitationRequestSchema,
+  CreateLibraryRootRequestSchema,
+  RematchTitleRequestSchema,
+  UpdateLibraryRootRequestSchema,
   type InvitationDto,
 } from '@condortv/shared';
 import { db } from '../../db/index.js';
-import { invitations, refreshTokens, users } from '../../db/schema.js';
+import { invitations, libraryRoots, refreshTokens, users } from '../../db/schema.js';
 import { generateInviteCode, normalizeInviteCode, sha256Hex } from '../../utils/crypto.js';
 import { parseOrThrow } from '../../utils/validation.js';
 import { requireAdmin } from '../auth/auth.middleware.js';
 import { AppError, toUserDto } from '../auth/auth.service.js';
+import { getTitleDetail } from '../catalog/catalog.service.js';
+import {
+  rematchTitleTmdb,
+  scanLibraryRoots,
+  toLibraryRootDto,
+} from '../scanner/scanner.service.js';
 
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAdmin);
@@ -108,5 +119,110 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
     const updated = db.select().from(users).where(eq(users.id, target.id)).get()!;
     return { user: toUserDto(updated) };
+  });
+
+  // ==========================================
+  // Library Roots & Multi-Disk Scanner
+  // ==========================================
+
+  app.get('/api/admin/library-roots', async () => {
+    const rows = db.select().from(libraryRoots).orderBy(desc(libraryRoots.createdAt)).all();
+    return { roots: rows.map(toLibraryRootDto) };
+  });
+
+  app.post('/api/admin/library-roots', async (request, reply) => {
+    const body = parseOrThrow(CreateLibraryRootRequestSchema, request.body);
+    const normalizedPath = path.resolve(body.path);
+
+    try {
+      const stat = await fs.stat(normalizedPath);
+      if (!stat.isDirectory()) {
+        throw new AppError(400, 'InvalidPath', 'La ruta debe ser una carpeta existente');
+      }
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw new AppError(
+        400,
+        'PathNotAccessible',
+        `No se puede acceder a la carpeta "${normalizedPath}"`,
+      );
+    }
+
+    const duplicate = db
+      .select()
+      .from(libraryRoots)
+      .where(eq(libraryRoots.path, normalizedPath))
+      .get();
+    if (duplicate) {
+      throw new AppError(409, 'RootExists', 'Esa ruta de disco/carpeta ya está registrada');
+    }
+
+    const id = crypto.randomUUID();
+    db.insert(libraryRoots)
+      .values({
+        id,
+        label: body.label,
+        path: normalizedPath,
+        mediaType: body.mediaType,
+        isEnabled: true,
+      })
+      .run();
+
+    const created = db.select().from(libraryRoots).where(eq(libraryRoots.id, id)).get()!;
+    return reply.code(201).send({ root: toLibraryRootDto(created) });
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/admin/library-roots/:id', async (request) => {
+    const body = parseOrThrow(UpdateLibraryRootRequestSchema, request.body);
+    const existing = db
+      .select()
+      .from(libraryRoots)
+      .where(eq(libraryRoots.id, request.params.id))
+      .get();
+
+    if (!existing) {
+      throw new AppError(404, 'RootNotFound', 'Ruta de biblioteca no encontrada');
+    }
+
+    const updates: Partial<typeof libraryRoots.$inferInsert> = {};
+    if (body.label !== undefined) updates.label = body.label;
+    if (body.isEnabled !== undefined) updates.isEnabled = body.isEnabled;
+
+    if (Object.keys(updates).length > 0) {
+      db.update(libraryRoots).set(updates).where(eq(libraryRoots.id, existing.id)).run();
+    }
+
+    const updated = db.select().from(libraryRoots).where(eq(libraryRoots.id, existing.id)).get()!;
+    return { root: toLibraryRootDto(updated) };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/admin/library-roots/:id', async (request) => {
+    const existing = db
+      .select()
+      .from(libraryRoots)
+      .where(eq(libraryRoots.id, request.params.id))
+      .get();
+
+    if (!existing) {
+      throw new AppError(404, 'RootNotFound', 'Ruta de biblioteca no encontrada');
+    }
+
+    db.delete(libraryRoots).where(eq(libraryRoots.id, existing.id)).run();
+    return { ok: true };
+  });
+
+  app.post<{ Body: { rootId?: string } }>('/api/admin/scan', async (request) => {
+    const rootId =
+      request.body && typeof request.body === 'object' && 'rootId' in request.body
+        ? request.body.rootId
+        : undefined;
+    const result = await scanLibraryRoots(typeof rootId === 'string' ? rootId : undefined);
+    return { result };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/admin/titles/:id/rematch', async (request) => {
+    const body = parseOrThrow(RematchTitleRequestSchema, request.body);
+    await rematchTitleTmdb(request.params.id, body.tmdbId);
+    return { title: getTitleDetail(request.params.id) };
   });
 }

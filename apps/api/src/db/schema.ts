@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const systemSettings = sqliteTable('system_settings', {
   key: text('key').primaryKey(),
@@ -61,3 +61,98 @@ export const refreshTokens = sqliteTable('refresh_tokens', {
     .notNull()
     .default(sql`(datetime('now'))`),
 });
+
+// ==========================================
+// Fase 2: Multi-Disk Library & Catalog
+// ==========================================
+
+export const libraryRoots = sqliteTable('library_roots', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  path: text('path').notNull().unique(),
+  mediaType: text('media_type', { enum: ['MOVIE', 'SERIES'] }).notNull(),
+  isEnabled: integer('is_enabled', { mode: 'boolean' }).notNull().default(true),
+  lastScannedAt: text('last_scanned_at'),
+  createdAt: text('created_at')
+    .notNull()
+    .default(sql`(datetime('now'))`),
+});
+
+export const titles = sqliteTable(
+  'titles',
+  {
+    id: text('id').primaryKey(),
+    type: text('type', { enum: ['MOVIE', 'SERIES'] }).notNull(),
+    tmdbId: integer('tmdb_id').notNull(),
+    title: text('title').notNull(),
+    originalTitle: text('original_title'),
+    overview: text('overview'),
+    releaseYear: integer('release_year'),
+    genresJson: text('genres_json').notNull().default('[]'),
+    posterPath: text('poster_path'),
+    backdropPath: text('backdrop_path'),
+    tmdbRating: real('tmdb_rating'),
+    runtimeMin: integer('runtime_min'),
+    createdAt: text('created_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text('updated_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex('idx_titles_type_tmdb').on(table.type, table.tmdbId)],
+);
+
+export const episodes = sqliteTable(
+  'episodes',
+  {
+    id: text('id').primaryKey(),
+    titleId: text('title_id')
+      .notNull()
+      .references(() => titles.id, { onDelete: 'cascade' }),
+    seasonNumber: integer('season_number').notNull(),
+    episodeNumber: integer('episode_number').notNull(),
+    name: text('name').notNull(),
+    overview: text('overview'),
+    stillPath: text('still_path'),
+    runtimeMin: integer('runtime_min'),
+  },
+  (table) => [
+    uniqueIndex('idx_episodes_title_se').on(
+      table.titleId,
+      table.seasonNumber,
+      table.episodeNumber,
+    ),
+  ],
+);
+
+export const mediaFiles = sqliteTable(
+  'media_files',
+  {
+    id: text('id').primaryKey(),
+    libraryRootId: text('library_root_id')
+      .notNull()
+      .references(() => libraryRoots.id, { onDelete: 'cascade' }),
+    titleId: text('title_id')
+      .notNull()
+      .references(() => titles.id, { onDelete: 'cascade' }),
+    episodeId: text('episode_id').references(() => episodes.id, { onDelete: 'cascade' }),
+    relativePath: text('relative_path').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    durationSec: real('duration_sec'),
+    videoCodec: text('video_codec'),
+    audioCodec: text('audio_codec'),
+    width: integer('width'),
+    height: integer('height'),
+    faststartOk: integer('faststart_ok', { mode: 'boolean' }),
+    fileMtime: text('file_mtime').notNull(),
+    status: text('status', { enum: ['AVAILABLE', 'MISSING'] }).notNull().default('AVAILABLE'),
+    createdAt: text('created_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text('updated_at')
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex('idx_media_files_root_rel').on(table.libraryRootId, table.relativePath)],
+);
