@@ -5,6 +5,10 @@ import Fastify from 'fastify';
 import type { HealthResponse } from '@condortv/shared';
 import { env } from './config/env.js';
 import { checkDatabaseHealth } from './db/index.js';
+import { adminRoutes } from './modules/admin/admin.routes.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { AppError } from './modules/auth/auth.service.js';
+import { profileRoutes } from './modules/profiles/profiles.routes.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -30,10 +34,8 @@ export async function buildApp() {
     },
   });
 
-  // Allow configured origins (Vercel, localhost, Tailscale) + *.vercel.app previews if desired later
   await app.register(cors, {
     origin: (origin, callback) => {
-      // Allow server-to-server / curl / direct browser navigation without Origin header
       if (!origin) {
         callback(null, true);
         return;
@@ -60,6 +62,21 @@ export async function buildApp() {
     }
   });
 
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof AppError) {
+      return reply.code(error.statusCode).send({
+        error: error.code,
+        message: error.message,
+      });
+    }
+
+    app.log.error(error);
+    return reply.code(500).send({
+      error: 'InternalServerError',
+      message: 'Ocurrió un error interno en el servidor',
+    });
+  });
+
   app.get('/api/health', async (): Promise<HealthResponse> => {
     const [ffmpegAvailable] = await Promise.all([isFfprobeAvailable()]);
     const dbStatus = checkDatabaseHealth();
@@ -77,6 +94,10 @@ export async function buildApp() {
       },
     };
   });
+
+  await app.register(authRoutes);
+  await app.register(profileRoutes);
+  await app.register(adminRoutes);
 
   return app;
 }

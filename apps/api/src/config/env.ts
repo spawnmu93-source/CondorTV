@@ -17,7 +17,9 @@ const EnvSchema = z.object({
   DATABASE_PATH: z.string().default('./data/condortv.db'),
   CORS_ORIGINS: z
     .string()
-    .default('http://localhost:5173,https://msys-masterrace.tail57dc7f.ts.net'),
+    .default(
+      'http://localhost:5173,https://msys-masterrace.tail57dc7f.ts.net,https://condortv.vercel.app',
+    ),
   JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-access-secret-change-me'),
   STREAM_TICKET_SECRET: z.string().min(16).default('dev-only-stream-secret-change-me'),
   TMDB_API_KEY: z.string().optional().default(''),
