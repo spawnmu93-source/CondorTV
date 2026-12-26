@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-negro: #0b1115;
+  --color-brand-negro-card: #10161c;
+  --color-brand-negro-surface: #161e26;
+  --color-brand-azul: #142a38;
+  --color-brand-arena: #c29a68;
+  --color-brand-arena-light: #dfb98a;
+  --color-brand-arena-dark: #9e7b4f;
+  --color-brand-blanco: #f2f1ed;
+  --color-brand-gris: #62676a;
+  --color-brand-gris-light: #8e9498;
+
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    background-color: var(--color-brand-negro);
+    color: var(--color-brand-blanco);
+  }
+}

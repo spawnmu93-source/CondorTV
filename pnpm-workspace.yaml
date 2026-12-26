@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+nodeLinker: hoisted
+symlink: false
+packageImportMethod: copy
+hoistWorkspacePackages: false
+injectWorkspacePackages: true
+
+allowBuilds:
+  esbuild: true

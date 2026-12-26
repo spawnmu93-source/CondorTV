@@ -1,0 +1,19 @@
+{
+  "name": "condortv",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"@condortv/*\" dev",
+    "dev:api": "pnpm --filter @condortv/api dev",
+    "dev:web": "pnpm --filter @condortv/web dev",
+    "sync:shared": "pnpm --filter @condortv/shared build && node scripts/sync-shared.mjs",
+    "build:web": "pnpm sync:shared && pnpm --filter @condortv/web build",
+    "build": "pnpm sync:shared && pnpm --filter @condortv/api build && pnpm --filter @condortv/web build",
+    "typecheck": "pnpm sync:shared && pnpm --filter @condortv/api typecheck && pnpm --filter @condortv/web typecheck"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  }
+}
